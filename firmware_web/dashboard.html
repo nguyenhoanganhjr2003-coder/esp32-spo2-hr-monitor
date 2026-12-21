@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Hệ thống giám sát nhịp tim và SpO₂</title>
+<script>
+/* ===== THÔNG TIN NHÓM — sửa tại đây ===== */
+const TEAM = {
+  group: 'Nhóm 31',
+  members: ['Tống Văn Dũng – 221432417', 'Nguyễn Hoàng Anh – 221432386'],
+  gvhd: 'PGS.TS. Đào Thanh Toản',
+  course: 'Điện tử y sinh · Trường ĐH Giao thông Vận tải'
+};
+</script>
+<style>
+:root{--navy:#182953;--blue:#2155b4;--teal:#007469;--gold:#f0bd13;--bg:#f2f5fa;--line:#dde5f0;--muted:#52627b;
+--ok:#0a7148;--okb:#e2f5ec;--warn:#9a5800;--warnb:#fff2d6;--bad:#b3261e;--badb:#ffe9e7;
+font-family:"Segoe UI",Roboto,Arial,sans-serif;color:#17264d;background:var(--bg)}
+*{box-sizing:border-box}body{margin:0}h1,h2,p{margin:0}h2{font-size:.95rem;font-weight:650;color:var(--navy)}
+button,.btn{font:inherit;font-size:.84rem;font-weight:650;border-radius:8px;padding:8px 13px;border:1px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.ghost{background:#fff;color:var(--blue)}button:disabled{opacity:.5;cursor:default}
+.danger{background:#fff;color:var(--bad);border-color:#e6b4b0}.cancel{background:var(--bad);border-color:var(--bad)}
+button:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid #d29f00;outline-offset:2px}
+input{font:inherit;font-size:.9rem;border:1px solid #c5d1e2;border-radius:8px;padding:7px 10px;width:100%;color:inherit;background:#fff}
+label{font-size:.78rem;color:var(--muted);font-weight:600;display:block;margin-bottom:3px}
+/* header */
+.hdr{background:#fff;border-top:4px solid var(--gold);border-bottom:1px solid var(--line)}
+.hw{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:8px 24px}
+.brand{display:flex;align-items:center;gap:14px;color:var(--navy)}
+.emb{width:68px;height:68px;flex:none;overflow:hidden;border-radius:50%}
+.emb img{width:100%;height:100%;object-fit:cover;object-position:left center;display:block}
+.inst{display:flex;flex-direction:column;line-height:1.3;font-size:.84rem;font-weight:600}.inst strong{font-size:1.02rem;font-weight:800;letter-spacing:.01em}
+.hr{display:flex;align-items:center;gap:14px}.clock{text-align:right;line-height:1.2}
+.clock time{font-size:1.35rem;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums;display:block}.clock span{font-size:.78rem;color:var(--muted)}
+.chip{font-size:.84rem;font-weight:650;padding:8px 13px;border-radius:999px;background:#eaf0fa;color:var(--blue);display:flex;align-items:center;gap:7px}
+.chip::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.chip[data-state=ready]{background:var(--okb);color:var(--ok)}.chip[data-state=offline],.chip[data-state=fault]{background:var(--badb);color:var(--bad)}
+.chip[data-state=adjust],.chip[data-state=lost]{background:var(--warnb);color:var(--warn)}
+.demo{background:#7a3db8;color:#fff;font-size:.72rem;font-weight:800;letter-spacing:.08em;padding:4px 8px;border-radius:6px}
+/* band */
+.band{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 24px 0}
+h1{font-size:clamp(1.25rem,1.9vw,1.7rem);letter-spacing:-.02em;color:var(--navy);line-height:1.2}
+.band p{color:var(--muted);font-size:.86rem;margin-top:2px}.tools{display:flex;gap:8px;flex-wrap:wrap}
+/* grid */
+.dash{display:grid;gap:14px;padding:12px 24px;grid-template-columns:minmax(0,1fr)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 6px #142d500a;padding:14px 16px;min-width:0;min-height:0}
+.colm{display:flex;flex-direction:column;gap:14px;min-height:0}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.sub{font-size:.78rem;color:var(--muted)}
+.metric{border-left:5px solid #c9d4e4;display:flex;flex-direction:column;justify-content:space-between;flex:1}
+.metric[data-l=ok]{border-left-color:var(--ok)}.metric[data-l=warn]{border-left-color:#e09a00}.metric[data-l=bad]{border-left-color:var(--bad)}
+.badge{font-size:.76rem;font-weight:700;padding:3px 9px;border-radius:999px;background:#eef2f8;color:var(--muted)}
+[data-l=ok] .badge{background:var(--okb);color:var(--ok)}[data-l=warn] .badge{background:var(--warnb);color:var(--warn)}[data-l=bad] .badge{background:var(--badb);color:var(--bad)}
+.ro{display:flex;align-items:baseline;gap:6px}
+.val{font-size:clamp(2.4rem,min(4.6vw,7.4vh),5.4rem);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.04em;color:var(--navy)}
+.unit{font-size:1rem;font-weight:650;color:var(--muted)}
+.wave{display:flex;flex-direction:column}
+.cv{flex:1;min-height:180px;position:relative;background:#f7fafc;border:1px solid var(--line);border-radius:10px;margin-top:10px;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:.9rem}.empty[hidden]{display:none}
+.axis{display:flex;justify-content:space-between;font-size:.75rem;color:var(--muted);margin-top:5px}
+.hb{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.heart{width:26px;height:26px;fill:#c9d4e4;transition:fill .3s}.heart.on{fill:#d93a4b;animation:beat 1s infinite}
+@keyframes beat{0%,60%,100%{transform:scale(1)}15%{transform:scale(1.22)}30%{transform:scale(.96)}}
+@media (prefers-reduced-motion:reduce){.heart.on{animation:none}}
+.sess{display:flex;flex-direction:column;gap:8px;overflow:auto}
+.frm{display:grid;grid-template-columns:1fr 76px;gap:8px}.cnt{font-size:.72rem;color:var(--muted);text-align:right;margin-top:2px}
+.ringbox{display:flex;align-items:center;gap:14px}
+.ring{width:84px;height:84px;flex:none;position:relative}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8}.ring .bg{stroke:#e7edf5}.ring .fg{stroke:var(--teal);stroke-linecap:round;stroke-dasharray:263.9;stroke-dashoffset:263.9;transition:stroke-dashoffset .2s linear}
+.rt{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.1}
+.rt b{font-size:1.6rem;color:var(--navy);font-variant-numeric:tabular-nums}.rt span{font-size:.7rem;color:var(--muted)}
+.res{flex:1;font-size:.84rem;color:var(--muted)}.res strong{display:block;font-size:1.25rem;color:var(--navy);font-variant-numeric:tabular-nums}
+.msg{font-size:.82rem;color:var(--muted);min-height:1.2em}.msg[data-l=ok]{color:var(--ok)}.msg[data-l=bad]{color:var(--bad)}
+.sep{border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.sw{display:flex;align-items:center;gap:10px;margin:0;font-size:.86rem;color:var(--navy);cursor:pointer}
+.sw input{appearance:none;-webkit-appearance:none;width:40px;height:22px;margin:0;padding:0;border:0;border-radius:999px;background:#c5d1e2;position:relative;cursor:pointer;flex:none;transition:background .2s}
+.sw input::before{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003;transition:left .2s}
+.sw input:checked{background:var(--teal)}.sw input:checked::before{left:21px}
+#autoTag[data-on="1"]{background:var(--okb);color:var(--ok)}#start.small{align-self:flex-start;padding:5px 12px;font-size:.8rem}
+#sMsg{font-weight:600;color:var(--navy)}
+.acts{display:flex;gap:6px;justify-content:flex-end}
+.slip{display:none}.slip .sh{display:flex;align-items:center;gap:14px;border-bottom:2px solid var(--navy);padding-bottom:10px}
+.slip .sh div{display:flex;flex-direction:column;line-height:1.35;font-size:.9rem}.slip .sh b{font-size:1.05rem}
+.slip h1{text-align:center;font-size:1.6rem;margin:22px 0 2px}.slip .ss{text-align:center;color:var(--muted);margin-bottom:18px}
+.slip table{font-size:1rem;margin-bottom:18px}.slip .si th{width:32%;position:static;background:#f4f7fb;color:var(--navy);font-size:.95rem}
+.sv{display:grid;grid-template-columns:1fr 1fr;gap:16px}.sb{border:2px solid #c9d4e4;border-radius:12px;padding:14px 18px;text-align:center}
+.sb span{display:block;font-weight:700;color:var(--navy)}.sb b{font-size:3.6rem;line-height:1.1;color:var(--navy)}.sb small{font-size:1.1rem;color:var(--muted);margin-left:4px}
+.sb em{display:block;font-style:normal;font-weight:700;margin-top:4px}.sb[data-l=ok]{border-color:var(--ok)}.sb[data-l=ok] em{color:var(--ok)}
+.sb[data-l=warn]{border-color:#e09a00}.sb[data-l=warn] em{color:var(--warn)}.sb[data-l=bad]{border-color:var(--bad)}.sb[data-l=bad] em{color:var(--bad)}
+.slip .sth,.slip .note{font-size:.85rem;color:var(--muted);margin-top:12px}.slip .sf{margin-top:34px;border-top:1px solid var(--line);padding-top:10px;font-size:.88rem;display:flex;flex-direction:column;gap:3px}
+.hist{display:flex;flex-direction:column}.tw{overflow:auto;margin-top:8px;height:clamp(170px,27vh,400px);border:1px solid var(--line);border-radius:10px}
+.flt{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.flt input,.flt select{width:auto;font:inherit;font-size:.84rem;border:1px solid #c5d1e2;border-radius:8px;padding:6px 9px;background:#fff;color:inherit}.flt #q{width:200px}
+table{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:#f4f7fb;color:var(--muted);font-size:.76rem;font-weight:700;z-index:1}
+td.nm{white-space:normal;max-width:180px;overflow-wrap:anywhere}td.ok{color:var(--ok);font-weight:650}td.warn{color:var(--warn);font-weight:650}td.bad{color:var(--bad);font-weight:650}
+.del{padding:3px 9px;font-size:.76rem}.emptyrow{color:var(--muted);text-align:center;padding:18px}
+footer{padding:4px 24px 12px;font-size:.78rem;color:var(--muted);display:flex;justify-content:space-between;gap:6px 20px;flex-wrap:wrap}
+.dev{display:flex;flex-wrap:wrap;gap:4px 14px}.dev b{color:var(--navy);font-weight:650}.team{display:flex;flex-wrap:wrap;gap:2px 16px}.team b{color:var(--navy)}.fr{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.note{font-style:italic}.po{display:none}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+dialog{border:1px solid var(--line);border-radius:14px;padding:18px 20px;width:min(380px,92vw);color:inherit}dialog::backdrop{background:#18295366}
+dialog h2{margin-bottom:12px}.dg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dg fieldset{border:0;padding:0;margin:0;grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+legend{font-size:.84rem;font-weight:700;color:var(--navy);margin-bottom:6px;padding:0}.da{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+@media (min-width:1000px){
+ .dash{grid-template-columns:minmax(250px,300px) minmax(0,1fr) minmax(0,.8fr) minmax(300px,340px);grid-template-rows:minmax(300px,1fr) auto;grid-template-areas:"m w w s" "h h h h"}
+ .colm{grid-area:m}.wave{grid-area:w}.sess{grid-area:s}.hist{grid-area:h}
+}
+@media (min-width:1000px) and (min-height:640px){body{height:100vh;display:flex;flex-direction:column}.dash{flex:1}}
+@media (min-width:1000px) and (max-height:820px){.emb{width:56px;height:56px}.hw{padding-block:5px}.band{padding-top:8px}.dash{padding-block:10px}.cv{min-height:120px}.ring{width:70px;height:70px}.sess{gap:6px}.colm{gap:10px}.card{padding:12px 14px}}
+@media (max-width:999px){.wave .cv{min-height:220px}}
+@media (max-width:560px){.hw,.band,.dash,footer{padding-inline:12px}.hw{flex-wrap:wrap}.emb{width:54px;height:54px}.inst{font-size:.74rem}.inst strong{font-size:.86rem}.clock time{font-size:1.1rem}}
+@media print{
+ body{background:#fff;height:auto;display:block}.noprint,.colm,.wave,.sess,.chip,.clock,.demo,.dev,dialog{display:none!important}
+ .po{display:block}.dash{display:block;padding:8px 0}.band{padding:10px 0}.hw{padding:6px 0}footer{padding:8px 0}
+ .card{box-shadow:none;border:0;padding:0}.tw{overflow:visible;border:0;height:auto}th{position:static}
+ .hdr{border-bottom:2px solid var(--navy)}.pr{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:6px 0 14px}
+ .pr div{display:flex;gap:24px;flex-wrap:wrap;font-size:.95rem;margin-top:6px}.pr b{font-size:1.15rem}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ @page{size:A4;margin:16mm}
+ body.slipmode>*:not(#slip){display:none!important}body.slipmode #slip{display:block}
+}
+</style>
+</head>
+<body>
+<header class="hdr"><div class="hw">
+ <div class="brand"><span class="emb" id="emb"><img id="logo" src="/utc.jpg" alt="Biểu trưng Trường Đại học Giao thông Vận tải" width="1024" height="196"></span>
+  <div class="inst"><strong>TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI</strong><span>KHOA ĐIỆN - ĐIỆN TỬ</span><span>BỘ MÔN KỸ THUẬT ĐIỆN TỬ VÀ MÁY TÍNH</span></div></div>
+ <div class="hr"><span id="demo" class="demo" hidden title="Dữ liệu mô phỏng, không kết nối ESP32">DEMO</span>
+  <div class="clock"><time id="clock">--:--:--</time><span id="date"></span></div>
+  <p id="status" class="chip" role="status" aria-live="polite" data-state="init">Đang kết nối…</p></div>
+</div></header>
+
+<section class="band" aria-labelledby="title">
+ <div><h1 id="title">Hệ thống giám sát nhịp tim và SpO₂</h1><p>Môn học: Điện tử y sinh · ESP32 + MAX30102</p></div>
+ <div class="tools noprint"><button id="thBtn" class="ghost" type="button">Cài đặt ngưỡng</button><button id="printBtn" class="ghost" type="button">In báo cáo</button></div>
+</section>
+
+<section class="po pr" id="printRes" aria-hidden="true"><h2>Kết quả đo gần nhất</h2><div id="prBody">Chưa có lần đo được lưu.</div><p class="note" style="margin-top:8px;font-size:.8rem">Kết quả dùng cho thử nghiệm đồ án, không thay thế thiết bị y tế.</p></section>
+
+<main class="dash">
+ <section class="colm" aria-label="Thông số đo hiện tại">
+  <article class="card metric" id="cB" data-l="">
+   <div class="hd"><h2>Nhịp tim</h2><span class="badge" id="bB">Chưa có số đo</span></div>
+   <p class="ro"><span class="val" id="bpm">--</span><span class="unit">BPM</span></p>
+   <p class="sub" id="tB"></p>
+  </article>
+  <article class="card metric" id="cS" data-l="">
+   <div class="hd"><h2>Độ bão hòa oxy SpO₂</h2><span class="badge" id="bS">Chưa có số đo</span></div>
+   <p class="ro"><span class="val" id="spo2">--</span><span class="unit">%</span></p>
+   <p class="sub" id="tS"></p>
+  </article>
+ </section>
+
+ <section class="card wave" aria-labelledby="wT">
+  <div class="hd"><div><h2 id="wT">Dạng sóng PPG trực tiếp</h2><p class="sub">Kênh hồng ngoại · 25 mẫu/giây</p></div>
+   <div class="hb"><svg class="heart" id="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.1 4.3 2.4.7-1.3 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg><span id="hbTxt">-- BPM</span></div></div>
+  <div class="cv"><canvas id="ppg" role="img" aria-label="Đồ thị PPG hồng ngoại trong 5 giây gần nhất"></canvas><span id="emptyW" class="empty">Đang chờ tín hiệu</span></div>
+  <div class="axis" aria-hidden="true"><span>−5 giây</span><span>−2,5 giây</span><span>Hiện tại</span></div>
+ </section>
+
+ <section class="card sess noprint" aria-labelledby="sT">
+  <div class="hd"><h2 id="sT">Đo và lưu</h2><span class="badge" id="autoTag">Tự động: tắt</span></div>
+  <div class="frm">
+   <div><label for="name">Họ tên</label><input id="name" maxlength="24" autocomplete="off" placeholder="Không bắt buộc"><div class="cnt" id="nameCnt">0/24 byte</div></div>
+   <div><label for="age">Tuổi</label><input id="age" type="number" min="1" max="120" step="1" inputmode="numeric" placeholder="—"></div>
+  </div>
+  <label class="sw"><input type="checkbox" id="auto" role="switch"> Tự động lưu khi đặt ngón</label>
+  <div class="ringbox">
+   <div class="ring" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" id="arc" cx="50" cy="50" r="42"/></svg>
+    <div class="rt"><b id="rN">10</b><span id="rS">giây</span></div></div>
+   <div class="res" id="res" aria-live="polite">Kết quả sẽ hiện ở đây.</div>
+  </div>
+  <p class="msg" id="sMsg" role="status">Đặt ngón tay lên cảm biến</p>
+  <button id="start" type="button">Đo và lưu kết quả</button>
+  <div class="sep"><button id="save" class="ghost" type="button" disabled>Lưu lần đo hiện tại</button><button id="slipBtn" class="ghost" type="button" hidden>🖨 In phiếu kết quả</button><p class="msg" id="mMsg" role="status"></p></div>
+ </section>
+
+
+ <section class="card hist" aria-labelledby="hT">
+  <div class="hd"><div><h2 id="hT">Lịch sử đo</h2><p class="sub" id="hCnt"></p></div>
+   <div class="flt noprint" role="search" aria-label="Lọc lịch sử đo">
+    <input id="q" type="search" placeholder="Tìm theo tên…" aria-label="Tìm theo tên">
+    <select id="fDay" aria-label="Lọc theo ngày"><option value="all">Tất cả</option><option value="today">Hôm nay</option><option value="7d">7 ngày</option><option value="pick">Chọn ngày…</option></select>
+    <input id="fDate" type="date" aria-label="Chọn ngày" hidden>
+   </div>
+   <div class="tools noprint"><a class="btn ghost" id="csv" href="/history.csv" download="lich_su_do.csv">Xuất CSV</a><button id="clear" class="danger" type="button">Xóa tất cả</button></div></div>
+  <p class="msg noprint" id="hMsg" role="status"></p>
+  <div class="tw"><table><thead><tr><th scope="col">Thời gian</th><th scope="col">Họ tên</th><th scope="col">Tuổi</th><th scope="col">BPM</th><th scope="col">SpO₂</th><th scope="col">Chế độ</th><th scope="col" class="noprint"><span class="sr">Xóa</span></th></tr></thead><tbody id="hist"></tbody></table></div>
+ </section>
+</main>
+
+<footer>
+ <div class="team" id="team"></div>
+ <div class="fr"><div class="dev" id="dev" aria-live="off">Đang đọc thông tin thiết bị…</div><p class="note">Kết quả dùng cho thử nghiệm đồ án, không thay thế thiết bị y tế.</p></div>
+</footer>
+
+<section id="slip" class="slip" aria-hidden="true">
+ <div class="sh"><span class="emb"><img id="logo2" src="/utc.jpg" alt="" width="1024" height="196"></span>
+  <div><b>TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI</b><span>KHOA ĐIỆN - ĐIỆN TỬ</span><span>BỘ MÔN KỸ THUẬT ĐIỆN TỬ VÀ MÁY TÍNH</span></div></div>
+ <h1>PHIẾU KẾT QUẢ ĐO</h1>
+ <p class="ss">Hệ thống giám sát nhịp tim và SpO₂ · Môn học: Điện tử y sinh</p>
+ <table class="si"><tbody>
+  <tr><th>Họ tên</th><td id="pN"></td></tr><tr><th>Tuổi</th><td id="pA"></td></tr>
+  <tr><th>Ngày giờ đo</th><td id="pT"></td></tr><tr><th>Chế độ đo</th><td id="pM"></td></tr></tbody></table>
+ <div class="sv">
+  <div class="sb" id="pBb"><span>Nhịp tim</span><b id="pB"></b><small>BPM</small><em id="pBt"></em></div>
+  <div class="sb" id="pSb"><span>Độ bão hòa oxy SpO₂</span><b id="pS"></b><small>%</small><em id="pSt"></em></div></div>
+ <p class="sth" id="pTh"></p>
+ <p class="note">Kết quả dùng cho thử nghiệm đồ án, không thay thế thiết bị y tế.</p>
+ <div class="sf" id="pF"></div>
+</section>
+
+<dialog id="thDlg" aria-labelledby="dT">
+ <form method="dialog" id="thForm">
+  <h2 id="dT">Cài đặt ngưỡng cảnh báo</h2>
+  <div class="dg">
+   <fieldset><legend>Nhịp tim (BPM)</legend>
+    <div><label for="bLo">Dưới mức này: nhịp chậm</label><input id="bLo" type="number" min="20" max="200" required></div>
+    <div><label for="bHi">Trên mức này: nhịp nhanh</label><input id="bHi" type="number" min="20" max="250" required></div></fieldset>
+   <fieldset><legend>SpO₂ (%)</legend>
+    <div><label for="sOk">Từ mức này: bình thường</label><input id="sOk" type="number" min="50" max="100" required></div>
+    <div><label for="sLow">Dưới mức này: thấp</label><input id="sLow" type="number" min="50" max="100" required></div></fieldset>
+  </div>
+  <p class="msg" id="dMsg"></p>
+  <div class="da"><button type="button" class="ghost" id="thReset">Mặc định</button><button type="button" class="ghost" id="thCancel">Hủy</button><button type="submit" id="thSave" value="save">Lưu</button></div>
+ </form>
+</dialog>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const DEMO = location.protocol === 'file:' || new URLSearchParams(location.search).has('demo');
+const TZ = 'Asia/Ho_Chi_Minh';
+const fFull = new Intl.DateTimeFormat('vi-VN', {timeZone:TZ, dateStyle:'short', timeStyle:'medium'});
+const fClock = new Intl.DateTimeFormat('vi-VN', {timeZone:TZ, hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+const fDate = new Intl.DateTimeFormat('vi-VN', {timeZone:TZ, weekday:'long', day:'2-digit', month:'2-digit', year:'numeric'});
+const LABELS = {waiting:'Chờ đặt ngón tay', collecting:'Đang thu mẫu', adjust:'Giữ yên ngón tay', ready:'Đang đo', lost:'Mất mẫu · đang thu lại', fault:'Lỗi cảm biến', offline:'Mất kết nối với ESP32'};
+const DEF_TH = {bLo:60, bHi:100, sOk:95, sLow:90};
+const enc = new TextEncoder();
+const bytes = s => enc.encode(s).length;
+const nowSec = () => String(Math.floor(Date.now() / 1000));
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+let TH = loadTh(), live = null, rows = [], histOk = false, saving = false, sess = null;
+
+function loadTh() {
+  try { return {...DEF_TH, ...JSON.parse(localStorage.getItem('ysinh_th') || '{}')}; } catch { return {...DEF_TH}; }
+}
+function setMsg(id, text, l = '') { const e = $(id); e.textContent = text; e.dataset.l = l; }
+function errText(e) { return e instanceof TypeError ? 'Không gửi được yêu cầu tới ESP32.' : e.message; }
+
+/* ---------- mạng ---------- */
+async function request(path, opt = {}) {
+  if (DEMO) return sim(path, opt);
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 2400);
+  try {
+    const res = await fetch(path, {...opt, signal:c.signal, cache:'no-store'});
+    const txt = await res.text();
+    let data = {};
+    try { data = JSON.parse(txt); } catch {}
+    if (!res.ok) throw new Error(data.error || `ESP32 trả lỗi ${res.status}.`);
+    return data;
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('Hết thời gian chờ phản hồi từ ESP32.');
+    throw e;
+  } finally { clearTimeout(t); }
+}
+const post = (path, params) => request(path, {method:'POST', body:new URLSearchParams(params)});
+
+/* ---------- phân loại theo ngưỡng ---------- */
+function clsB(v) { return v == null ? ['', 'Chưa có số đo'] : v < TH.bLo ? ['warn', 'Nhịp chậm'] : v > TH.bHi ? ['warn', 'Nhịp nhanh'] : ['ok', 'Bình thường']; }
+function clsS(v) { return v == null ? ['', 'Chưa có số đo'] : v >= TH.sOk ? ['ok', 'Bình thường'] : v >= TH.sLow ? ['warn', 'Hơi thấp'] : ['bad', 'Thấp']; }
+function showTh() {
+  $('tB').textContent = `Ngưỡng bình thường: ${TH.bLo}–${TH.bHi} BPM`;
+  $('tS').textContent = `Bình thường ≥ ${TH.sOk} % · thấp < ${TH.sLow} %`;
+}
+
+/* ---------- canvas ---------- */
+function fit(cv) {
+  const {width:w, height:h} = cv.getBoundingClientRect();
+  if (w < 1 || h < 1) return null;
+  const k = Math.min(window.devicePixelRatio || 1, 2), px = Math.round(w * k), py = Math.round(h * k);
+  if (cv.width !== px || cv.height !== py) { cv.width = px; cv.height = py; }
+  const g = cv.getContext('2d');
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+function grid(g, x0, x1, h, nx, ny) {
+  g.strokeStyle = '#e1e8f1'; g.lineWidth = 1; g.beginPath();
+  for (let i = 1; i < nx; i++) { const x = Math.round(x0 + i * (x1 - x0) / nx) + .5; g.moveTo(x, 0); g.lineTo(x, h); }
+  for (let i = 1; i < ny; i++) { const y = Math.round(i * h / ny) + .5; g.moveTo(x0, y); g.lineTo(x1, y); }
+  g.stroke();
+}
+function drawWave(s) {
+  const f = fit($('ppg')); if (!f) return;
+  const [g, w, h] = f;
+  grid(g, 0, w, h, 10, 6);
+  $('emptyW').hidden = s.length > 1;
+  if (s.length < 2) return;
+  const amp = Math.max(30, ...s.map(Math.abs));
+  g.strokeStyle = '#007469'; g.lineWidth = 2.2; g.lineJoin = 'round'; g.beginPath();
+  s.forEach((v, i) => {
+    const x = w * (1 - (s.length - 1 - i) / 125), y = h / 2 - v / amp * h * .42;
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  });
+  g.stroke();
+}
+
+
+/* ---------- dữ liệu trực tiếp ---------- */
+let lastDur = '';
+function renderLive(d) {
+  live = d;
+  const st = d ? d.state : 'offline', chip = $('status');
+  if (chip.dataset.state !== st) { chip.dataset.state = st; chip.textContent = LABELS[st] || LABELS.offline; }
+  const b = d?.bpm ?? null, s = d?.spo2 ?? null;
+  $('bpm').textContent = b ?? '--'; $('spo2').textContent = s ?? '--';
+  const [lb, tb] = clsB(b), [ls, ts] = clsS(s);
+  $('cB').dataset.l = lb; $('bB').textContent = tb; $('cS').dataset.l = ls; $('bS').textContent = ts;
+  const hr = $('heart');
+  hr.classList.toggle('on', b != null);
+  const dur = b ? (60 / b).toFixed(2) + 's' : '';
+  if (dur !== lastDur) { hr.style.animationDuration = dur; lastDur = dur; }
+  $('hbTxt').textContent = (b ?? '--') + ' BPM';
+  $('save').disabled = saving || st !== 'ready';
+  if (sess && st === 'ready' && b != null && s != null) { sess.b.push(b); sess.s.push(s); }
+  if (typeof autoStep === 'function') autoStep(st);
+  drawWave(d?.ppg ?? []);
+}
+async function poll() {
+  try {
+    renderLive(await request('/api/live'));
+    if (!histOk) loadHistory().catch(() => {});
+  } catch {
+    renderLive(null); histOk = false;
+  } finally { setTimeout(poll, 250); }
+}
+
+/* ---------- lịch sử ---------- */
+async function loadHistory() {
+  const r = await request('/api/history');
+  rows = Array.isArray(r) ? r : [];
+  histOk = true; renderHist();
+}
+const fKey = new Intl.DateTimeFormat('en-CA', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit'});
+const dayKey = sec => fKey.format(new Date(sec * 1000));
+const plain = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+const fold = v => plain(v).toLowerCase();
+const modeTxt = m => m === 'session' ? 'Bấm đo' : m === 'auto' ? 'Tự động' : 'Lưu tay';
+function filtered() {
+  const q = fold($('q').value.trim()), mode = $('fDay').value, now = Date.now() / 1000;
+  const pick = $('fDate').value, today = dayKey(now);
+  return rows.filter(r => (!q || fold(r.name).includes(q)) &&
+    (mode === 'all' || (mode === 'today' && dayKey(r.time) === today) || (mode === '7d' && r.time >= now - 7 * 86400) ||
+     (mode === 'pick' && (!pick || dayKey(r.time) === pick))));
+}
+$('q').addEventListener('input', renderHist);
+$('fDay').addEventListener('change', () => { $('fDate').hidden = $('fDay').value !== 'pick'; renderHist(); });
+$('fDate').addEventListener('change', renderHist);
+function renderHist() {
+  const tb = $('hist'), list = filtered();
+  tb.replaceChildren();
+  $('hCnt').textContent = list.length === rows.length ? `${rows.length} lần đo`
+    : `Đang hiện ${list.length}/${rows.length} lần đo`;
+  $('clear').disabled = !rows.length;
+  if (!list.length) {
+    const c = tb.insertRow().insertCell(); c.colSpan = 7; c.className = 'emptyrow';
+    c.textContent = rows.length ? 'Không có lần đo nào khớp bộ lọc.' : 'Chưa có lần đo được lưu.';
+  }
+  for (const r of list) {
+    const tr = tb.insertRow(), t = fFull.format(new Date(r.time * 1000));
+    [[t], [r.name || '—', 'nm'], [r.age || '—'], [r.bpm, clsB(r.bpm)[0]], [r.spo2 + ' %', clsS(r.spo2)[0]],
+     [modeTxt(r.mode)]].forEach(([v, c]) => {
+      const td = tr.insertCell(); td.textContent = v; if (c) td.className = c;
+    });
+    const bt = document.createElement('button');
+    bt.type = 'button'; bt.className = 'danger del'; bt.textContent = 'Xóa';
+    bt.setAttribute('aria-label', 'Xóa lần đo lúc ' + t);
+    bt.onclick = () => delRow(r, t);
+    const pb = document.createElement('button');
+    pb.type = 'button'; pb.className = 'ghost del'; pb.textContent = '🖨';
+    pb.title = 'In phiếu kết quả'; pb.setAttribute('aria-label', 'In phiếu kết quả lần đo lúc ' + t);
+    pb.onclick = () => printSlip(r);
+    const td = tr.insertCell(); td.className = 'noprint'; const w = document.createElement('div'); w.className = 'acts'; w.append(pb, bt); td.append(w);
+  }
+  const r = rows[0];
+  $('prBody').replaceChildren();
+  if (!r) { $('prBody').textContent = 'Chưa có lần đo được lưu.'; return; }
+  [['Thời gian', fFull.format(new Date(r.time * 1000))], ['Họ tên', r.name || '—'], ['Tuổi', r.age || '—'],
+   ['Nhịp tim', `${r.bpm} BPM (${clsB(r.bpm)[1]})`], ['SpO₂', `${r.spo2} % (${clsS(r.spo2)[1]})`],
+   ['Chế độ', modeTxt(r.mode)]].forEach(([k, v]) => {
+    const sp = document.createElement('span'), bb = document.createElement('b');
+    sp.textContent = k + ': '; bb.textContent = v; sp.append(bb); $('prBody').append(sp);
+  });
+}
+async function delRow(r, t) {
+  if (!confirm(`Xóa lần đo lúc ${t}?`)) return;
+  try { await post('/api/history/delete', {time:String(r.time)}); setMsg('hMsg', 'Đã xóa 1 lần đo.', 'ok'); }
+  catch (e) { setMsg('hMsg', errText(e), 'bad'); }
+  loadHistory().catch(() => { histOk = false; });
+}
+$('clear').onclick = async () => {
+  if (!rows.length || !confirm('Xóa toàn bộ lịch sử đo trên ESP32? Thao tác này không hoàn tác được.')) return;
+  try { await post('/api/history/clear', {}); setMsg('hMsg', 'Đã xóa toàn bộ lịch sử.', 'ok'); }
+  catch (e) { setMsg('hMsg', errText(e), 'bad'); }
+  loadHistory().catch(() => { histOk = false; });
+};
+$('printBtn').onclick = () => window.print();
+
+/* ---------- họ tên / tuổi ---------- */
+$('name').addEventListener('input', e => {
+  let v = e.target.value;
+  if (bytes(v) > 24) { const a = Array.from(v); while (bytes(a.join('')) > 24) a.pop(); v = a.join(''); e.target.value = v; }
+  $('nameCnt').textContent = bytes(v) + '/24 byte';
+});
+function readPerson(msgId) {
+  const name = $('name').value.trim(), a = $('age').value.trim();
+  if (a === '') return {name, age:'0'};
+  const n = Number(a);
+  if (!Number.isInteger(n) || n < 1 || n > 120) { setMsg(msgId, 'Tuổi phải là số nguyên từ 1 đến 120 (hoặc để trống).', 'bad'); $('age').focus(); return null; }
+  return {name, age:String(n)};
+}
+
+/* ---------- lưu tay ---------- */
+$('save').onclick = async () => {
+  if (saving || live?.state !== 'ready') return;
+  const p = readPerson('mMsg'); if (!p) return;
+  saving = true; $('save').disabled = true; setMsg('mMsg', 'Đang lưu…');
+  try {
+    const time = nowSec(), b = live.bpm, s = live.spo2;
+    await post('/api/history', {time, id:String(live.id), name:p.name, age:p.age});
+    setMsg('mMsg', 'Đã lưu lần đo hiện tại.', 'ok');
+    savedOne({time:+time, name:p.name, age:+p.age, bpm:b, spo2:s, mode:'manual'});
+    loadHistory().catch(() => { histOk = false; });
+  } catch (e) { setMsg('mMsg', errText(e), 'bad'); }
+  finally { saving = false; $('save').disabled = live?.state !== 'ready'; }
+};
+
+/* ---------- phiên đo 10 giây ---------- */
+const RING = 263.9, SESS_S = 10;
+function ring(el) {
+  $('arc').style.strokeDashoffset = RING * (1 - Math.min(1, el / SESS_S));
+  $('rN').textContent = Math.ceil(Math.max(0, SESS_S - el));
+}
+let holdUntil = 0;                      // giữ thông báo kết quả một lúc trước khi về chữ hướng dẫn
+function sMsg(text, l = '', holdMs = 0) { setMsg('sMsg', text, l); holdUntil = Date.now() + holdMs; }
+function startBtn() {
+  const b = $('start');
+  b.classList.toggle('cancel', !!sess); b.classList.toggle('small', !sess && AUTO); b.classList.toggle('ghost', !sess && AUTO);
+  b.textContent = sess ? 'Hủy' : AUTO ? 'Đo lại' : 'Đo và lưu kết quả';
+}
+function stopSess(msg, l, holdMs = 4000) {
+  clearInterval(sess.iv); sess = null;
+  $('name').disabled = $('age').disabled = false;
+  ring(0); startBtn();
+  if (msg != null) sMsg(msg, l, holdMs);
+}
+$('start').onclick = () => { if (sess) stopSess('Đã hủy, chưa lưu.', ''); else startSess(false); };
+function startSess(auto) {
+  const p = readPerson('sMsg'); if (!p) { armed = false; holdUntil = Date.now() + 5000; return; }
+  sess = {t0:performance.now(), b:[], s:[], auto, ...p};
+  startBtn();
+  $('name').disabled = $('age').disabled = true;
+  $('res').textContent = 'Đang đo…';
+  sess.iv = setInterval(tick, 200); tick();
+}
+function tick() {
+  const el = (performance.now() - sess.t0) / 1000;
+  ring(el);
+  sMsg(`Đang đo, giữ yên tay… còn ${Math.ceil(Math.max(0, SESS_S - el))} giây`);
+  if (el >= SESS_S) finish();
+}
+async function finish() {
+  const s = sess; stopSess(null);
+  armed = false; // phải nhấc ngón ra rồi đặt lại mới đo lần tiếp
+  holdUntil = Date.now() + 4000;
+  ring(SESS_S); $('rN').textContent = '✓';
+  if (s.b.length < 10) {
+    $('res').textContent = 'Chưa đo được.';
+    sMsg('Tín hiệu chưa ổn định, chưa lưu. Đặt lại ngón tay và giữ yên rồi đo lại.', 'bad', 5000);
+    return;
+  }
+  const bpm = Math.round(avg(s.b)), spo2 = Math.round(avg(s.s));
+  const res = $('res'); res.replaceChildren();
+  const st = document.createElement('strong'); st.textContent = `${bpm} BPM · ${spo2} %`;
+  res.append(st, `${clsB(bpm)[1]} · SpO₂ ${clsS(spo2)[1].toLowerCase()}`);
+  if (bpm < 30 || bpm > 220 || spo2 < 70 || spo2 > 100) { sMsg('Kết quả bất thường, chưa lưu. Hãy đo lại.', 'bad', 5000); return; }
+  sMsg('Đang lưu kết quả…', '', 4000);
+  try {
+    const time = nowSec(), mode = s.auto ? 'auto' : 'session';
+    await post('/api/history', {time, name:s.name, age:s.age, mode, bpm:String(bpm), spo2:String(spo2)});
+    sMsg('Đã lưu kết quả ✓', 'ok', 4000);
+    savedOne({time:+time, name:s.name, age:+s.age, bpm, spo2, mode});
+    loadHistory().catch(() => { histOk = false; });
+  } catch (e) { sMsg('Chưa lưu được: ' + errText(e), 'bad', 6000); }
+}
+
+/* ---------- tự động lưu khi đặt ngón ---------- */
+let AUTO = false, armed = true;
+try { AUTO = localStorage.getItem('ysinh_auto') === '1'; } catch {}
+$('auto').checked = AUTO;
+function showAuto() { $('autoTag').textContent = 'Tự động: ' + (AUTO ? 'bật' : 'tắt'); $('autoTag').dataset.on = AUTO ? '1' : '0'; startBtn(); }
+showAuto();
+$('auto').onchange = e => {
+  AUTO = e.target.checked; try { localStorage.setItem('ysinh_auto', AUTO ? '1' : '0'); } catch {}
+  if (!AUTO && sess?.auto) stopSess('Đã tắt tự động, chưa lưu.', '');
+  showAuto();
+};
+function autoStep(st) {
+  const lifted = st === 'waiting' || st === 'offline';
+  if (lifted) {
+    if (sess?.auto) stopSess('Đã nhấc tay giữa chừng, chưa lưu.', 'bad');
+    armed = true;
+  } else if (AUTO && armed && !sess && st === 'ready') { startSess(true); return; }
+  if (sess || Date.now() < holdUntil) return;
+  if (lifted) setMsg('sMsg', st === 'offline' ? 'Mất kết nối với ESP32' : 'Đặt ngón tay lên cảm biến');
+  else if (!armed) return;                       // vừa lưu xong, chờ nhấc tay
+  else if (st !== 'ready') setMsg('sMsg', 'Giữ yên tay, đang chờ tín hiệu ổn định…');
+  else setMsg('sMsg', AUTO ? 'Giữ yên tay…' : 'Bấm “Đo và lưu kết quả” để đo');
+}
+
+/* ---------- phiếu kết quả ---------- */
+let lastSaved = null;
+function savedOne(r) { lastSaved = r; $('slipBtn').hidden = false; }
+$('slipBtn').onclick = () => lastSaved && printSlip(lastSaved);
+function printSlip(r) {
+  const t = fFull.format(new Date(r.time * 1000)), [lb, tb] = clsB(r.bpm), [ls, ts] = clsS(r.spo2);
+  $('pN').textContent = r.name || '—'; $('pA').textContent = r.age || '—'; $('pT').textContent = t; $('pM').textContent = modeTxt(r.mode);
+  $('pB').textContent = r.bpm; $('pBt').textContent = tb; $('pBb').dataset.l = lb;
+  $('pS').textContent = r.spo2; $('pSt').textContent = ls === 'ok' ? 'Bình thường' : 'SpO₂ ' + ts.toLowerCase(); $('pSb').dataset.l = ls;
+  $('pTh').textContent = `Ngưỡng đánh giá: nhịp tim bình thường ${TH.bLo}–${TH.bHi} BPM; SpO₂ bình thường ≥ ${TH.sOk} %, thấp < ${TH.sLow} %. In lúc ${fFull.format(new Date())}.`;
+  const old = document.title, nm = plain(r.name).trim().replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'KhongTen';
+  document.title = `PhieuKQ_${nm}_${dayKey(r.time)}`;   // tên file gợi ý khi "Lưu dưới dạng PDF"
+  document.body.classList.add('slipmode');
+  window.addEventListener('afterprint', () => { document.title = old; document.body.classList.remove('slipmode'); }, {once:true});
+  window.print();
+}
+
+/* ---------- thiết bị ---------- */
+function upt(s) {
+  s = Math.floor(s || 0);
+  const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, x = s % 60;
+  return (d ? d + ' ngày ' : '') + `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`;
+}
+async function loadDevice() {
+  const box = $('dev');
+  try {
+    const d = await request('/api/device');
+    const it = [['Wi-Fi', d.mode === 'ap' ? 'Phát Wi-Fi (AP)' : 'Kết nối mạng (STA)'], ['SSID', d.ssid], ['IP', d.ip]];
+    if (d.mode === 'ap') it.push(['Thiết bị kết nối', d.clients]);
+    if (d.rssi != null) it.push(['RSSI', d.rssi + ' dBm']);
+    it.push(['Thời gian chạy', upt(d.uptime)], ['Lấy mẫu', d.rate + ' mẫu/s'], ['LED IR/Đỏ', d.ledIr + ' / ' + d.ledRed], ['Đã lưu', d.saved + ' lần đo']);
+    box.replaceChildren(...it.filter(([, v]) => v != null && v !== '').map(([k, v]) => {
+      const sp = document.createElement('span'), b = document.createElement('b');
+      sp.textContent = k + ': '; b.textContent = v; sp.append(b); return sp;
+    }));
+  } catch { box.textContent = 'Không đọc được thông tin thiết bị.'; }
+}
+
+/* ---------- ngưỡng ---------- */
+const dlg = $('thDlg'), TK = ['bLo', 'bHi', 'sOk', 'sLow'];
+$('thBtn').onclick = () => { TK.forEach(k => $(k).value = TH[k]); setMsg('dMsg', ''); dlg.showModal(); };
+$('thCancel').onclick = () => dlg.close();
+$('thReset').onclick = () => TK.forEach(k => $(k).value = DEF_TH[k]);
+$('thForm').addEventListener('submit', e => {
+  const v = {}; TK.forEach(k => v[k] = Math.round(Number($(k).value)));
+  if (TK.some(k => !Number.isFinite(v[k])) || v.bLo >= v.bHi || v.sLow >= v.sOk || v.sOk > 100) {
+    e.preventDefault(); setMsg('dMsg', 'Ngưỡng chưa hợp lệ: cần nhịp chậm < nhịp nhanh và SpO₂ thấp < bình thường ≤ 100.', 'bad'); return;
+  }
+  TH = v; try { localStorage.setItem('ysinh_th', JSON.stringify(v)); } catch {}
+  showTh(); renderLive(live); renderHist();
+});
+
+/* ---------- khởi động ---------- */
+[[null, TEAM.group], ['Thành viên', TEAM.members.join('; ')], ['GVHD', TEAM.gvhd], ['Môn học', TEAM.course]].forEach(([k, v]) => {
+  if (!v) return;
+  const sp = document.createElement('span'), b = document.createElement('b');
+  b.textContent = v; if (k) sp.append(k + ': '); sp.append(b); $('team').append(sp, ' ');
+  $('pF').append(sp.cloneNode(true));
+});
+const logo = $('logo');
+if (DEMO) { $('demo').hidden = false; if (location.protocol === 'file:') logo.src = $('logo2').src = 'utc.jpg'; }
+logo.addEventListener('error', () => { $('emb').hidden = true; });
+function clock() { const d = new Date(); $('clock').textContent = fClock.format(d); $('clock').dateTime = d.toISOString(); $('date').textContent = fDate.format(d); }
+clock(); setInterval(clock, 1000);
+window.addEventListener('resize', () => drawWave(live?.ppg ?? []));
+showTh(); renderHist(); poll(); loadDevice(); setInterval(loadDevice, 5000);
+
+/* ---------- DEMO: mô phỏng toàn bộ API khi xem không có ESP32 ---------- */
+function sim(path, opt) {
+  const S = sim.s || (sim.s = {t0:Date.now(), k:0, ph:0, ppg:[], id:1, bpm:null, spo2:null, nx:0, hr:72,
+    hist:[[3600, 74, 98, 'Nguyễn Văn An', 21, 'session'], [7400, 69, 97, 'Trần Thị Bình', 22, 'session'], [90000, 81, 96, '', 0, 'manual']]
+      .map(([dt, bpm, spo2, name, age, mode]) => ({time:Math.floor(Date.now() / 1000) - dt, bpm, spo2, name, age, mode}))});
+  const err = (m, c) => Object.assign(new Error(m), {status:c});
+  return new Promise((ok, no) => setTimeout(() => {
+    try {
+      const now = Date.now(), el = (now - S.t0) / 1000, cy = el % 80;
+      const stAt = c => c < 3 ? 'waiting' : c < 8 ? 'collecting' : c < 9.5 ? 'adjust' : 'ready';
+      const st = stAt(cy), p = new URLSearchParams(opt.body || '');
+      if (path === '/api/live') {
+        const n = Math.floor(el * 25);
+        if (n - S.k > 126) S.k = n - 126;
+        while (S.k < n) {
+          const t = S.k++ / 25;
+          S.hr = 72 + 4 * Math.sin(t / 9);
+          S.ph += S.hr / 1500;
+          const q = S.ph % 1;
+          const v = stAt(t % 80) === 'waiting' ? (Math.random() - .5) * 4
+            : 95 * Math.exp(-(((q - .17) / .075) ** 2)) + 30 * Math.exp(-(((q - .47) / .1) ** 2)) - 30 + 8 * Math.sin(t * .5) + (Math.random() - .5) * 5;
+          S.ppg.push(Math.round(v)); if (S.ppg.length > 126) S.ppg.shift();
+        }
+        if (now >= S.nx) {
+          S.nx = now + 1000;
+          const b = st === 'ready' ? Math.round(S.hr + (Math.random() - .5) * 3) : null;
+          const s = st === 'ready' ? Math.min(100, Math.round(97.4 + (Math.random() - .5) * 2.4)) : null;
+          if (b !== S.bpm || s !== S.spo2) { S.bpm = b; S.spo2 = s; S.id++; }
+        }
+        const qual = {waiting:0, collecting:42, adjust:24, ready:72 + Math.round(Math.random() * 20)}[st];
+        return ok({id:S.id, bpm:S.bpm, spo2:S.spo2, quality:qual, pi:st === 'waiting' ? 0 : +(1.1 + Math.random() * .3).toFixed(2), state:st, ppg:st === 'waiting' ? [] : S.ppg.slice()});
+      }
+      if (path === '/api/history' && !opt.method) return ok(S.hist.map(r => ({...r})));
+      if (path === '/api/history') {
+        let b = S.bpm, s = S.spo2, mode = 'manual';
+        if (p.get('mode') === 'session' || p.get('mode') === 'auto') {
+          mode = p.get('mode'); b = +p.get('bpm'); s = +p.get('spo2');
+          if (!(b >= 30 && b <= 220 && s >= 70 && s <= 100)) throw err('Giá trị đo ngoài dải hợp lệ.', 400);
+        } else if (+p.get('id') !== S.id || b == null) throw err('Số đo vừa thay đổi, hãy bấm lưu lại.', 409);
+        S.hist.unshift({time:+p.get('time'), bpm:b, spo2:s, name:p.get('name') || '', age:+p.get('age') || 0, mode});
+        S.hist.length = Math.min(S.hist.length, 100);
+        return ok({saved:true});
+      }
+      if (path === '/api/history/delete') {
+        const i = S.hist.findIndex(r => r.time === +p.get('time'));
+        if (i < 0) throw err('Không tìm thấy bản ghi.', 404);
+        S.hist.splice(i, 1); return ok({deleted:true});
+      }
+      if (path === '/api/history/clear') { S.hist = []; return ok({cleared:true}); }
+      if (path === '/api/device') return ok({mode:'ap', ssid:'YSINH-ESP32', ip:'192.168.4.1', clients:1, rssi:null, uptime:Math.floor(el) + 1234,
+        rate:99, ledIr:60, ledRed:60, saved:S.hist.length, capacity:100, heap:180000});
+      throw err('Không có đường dẫn ' + path, 404);
+    } catch (e) { no(e); }
+  }, 30));
+}
+if (DEMO) $('csv').addEventListener('click', e => {
+  e.preventDefault();
+  const q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  const csv = '﻿Thoi_gian_Viet_Nam_UTC+07,Ho_ten,Tuoi,BPM,SpO2_percent,Che_do\n' +
+    sim.s.hist.map(r => [fFull.format(new Date(r.time * 1000)), q(r.name), r.age || '', r.bpm, r.spo2, r.mode].join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = 'lich_su_do.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+</script>
+</body>
+</html>
